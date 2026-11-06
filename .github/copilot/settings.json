@@ -1,4 +1,32 @@
 {
-  "model": "gpt-6-astra",
-  "effortLevel": "high"
+  "model": "gemini-4-argon",
+  "effortLevel": "high",
+  "subagents": {
+    "agents": {
+      "a1-theory": {
+        "model": "gpt-6.1-sol",
+        "effortLevel": "xhigh"
+      },
+      "a2-implementation": {
+        "model": "gpt-6.1-sol",
+        "effortLevel": "high"
+      },
+      "a3-experiment": {
+        "model": "gpt-6-sol",
+        "effortLevel": "medium"
+      },
+      "a4-reviewer": {
+        "model": "gpt-6-astra",
+        "effortLevel": "high"
+      },
+      "a4-reviewer-grok": {
+        "model": "grok-4.7",
+        "effortLevel": "high"
+      },
+      "a5-knowledge": {
+        "model": "gpt-6-luna",
+        "effortLevel": "medium"
+      }
+    }
+  }
 }

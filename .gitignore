@@ -1,3 +1,12 @@
 .tools/
 .DS_Store
 copilot-session-*.md
+__pycache__/
+*.py[cod]
+config/projects.json
+docs/PROJECT_STATE.md
+docs/HANDOFF.md
+docs/DECISION_LOG.md
+docs/EXPERIMENT_LOG.md
+docs/THEORY_NOTES.md
+docs/FAILURE_LOG.md

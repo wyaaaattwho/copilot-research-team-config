@@ -1,9 +1,10 @@
 # Portable GitHub Copilot Research Team
 
 A reusable six-role agent team for long-running engineering and research work
-with GitHub Copilot CLI. The repository contains only agent definitions and
-shared operating instructions. It does not contain project code, project
-memory, credentials, machine-specific paths, or Copilot session data.
+with GitHub Copilot CLI. The repository contains synchronized agent definitions,
+shared instructions, governance contracts, skills, hooks, and their Python
+support scripts. It does not contain project implementation code, project memory,
+credentials, or Copilot session data.
 
 The workflow is execution-first: the lead delegates implementation and
 experiments, accepts engineering results from real tests and runtime evidence,
@@ -13,18 +14,20 @@ and requests adversarial review only when it is useful.
 
 | Role | Responsibility | Default model | Effort |
 |---|---|---|---|
-| A0 Lead | Objectives, prioritization, delegation, integration, and delivery | GPT-6 Astra | High |
-| A1 Theory | Research, mechanisms, competing hypotheses, and difficult diagnosis | GPT-6 Sol | XHigh |
-| A2 Implementation | Bounded code changes, repairs, and focused tests | GPT-6 Sol | High |
+| A0 Lead | Objectives, prioritization, delegation, integration, and delivery | Gemini 4 Argon | High |
+| A1 Theory | Research, mechanisms, competing hypotheses, and difficult diagnosis | GPT-6.1 Sol | XHigh |
+| A2 Implementation | Bounded code changes, repairs, and focused tests | GPT-6.1 Sol | High |
 | A3 Experiment | Runs, integration debugging, experiments, and direct evidence | GPT-6 Sol | Medium |
-| A4 Gemini Reviewer | Default independent review for major milestones or persistent failures | Gemini 3.8 Flash | High |
+| A4 Astra Reviewer | Default independent review for major milestones or persistent failures | GPT-6 Astra | High |
 | A4 Grok Reviewer | Optional independent second perspective | Grok 4.7 | High |
 | A5 Knowledge | Requested handoffs and concise project documentation | GPT-6 Luna | Medium |
 
-Model availability depends on your Copilot plan and organization policy. If a
-declared agent model is unavailable, Copilot CLI may fall back to the active
-session model. Use `/model` inside the CLI to see the models available to your
-account, and edit the agent profiles if you prefer a different model mix.
+Model availability depends on your Copilot plan and organization policy. A0
+and Astra A4 use `model-policy: required`; silent fallback is not the intended
+behavior. Repository settings also pin every specialist's model and effort,
+matching A0's explicit dispatch policy. A0 uses `gemini-4-argon`, A1/A2 use
+`gpt-6.1-sol`, and Astra A4 uses `gpt-6-astra`. These defaults apply to new
+assignments; they do not hot-switch running sessions or prove runtime identity.
 
 ## How work flows
 
@@ -47,7 +50,7 @@ A0 normally follows this cycle:
 4. Invoke one A4 reviewer only for a major milestone or a blocking error,
    repeated failure, or evidence contradiction that remains after normal
    debugging.
-5. Use independent Gemini and Grok first passes together only for unusually
+5. Use independent Astra and Grok first passes together only for unusually
    consequential or conflicting cases.
 6. Ask A5 for a handoff or durable project note only when one is wanted.
 
@@ -61,6 +64,7 @@ time limit, or is irreversible, destructive, or externally consequential.
 - A GitHub account with access to GitHub Copilot CLI.
 - Git.
 - GitHub Copilot CLI installed and authenticated.
+- Python 3.10 or newer for hooks and validation.
 - `tmux` is optional but useful on remote machines.
 
 GitHub's current npm installation command is:
@@ -90,11 +94,28 @@ git clone https://github.com/wyaaaattwho/copilot-research-team-config.git
 cd copilot-research-team-config
 ```
 
+This is a configuration bundle, not an initialized project control plane.
+Before starting A0, provide local `config/projects.json` and the six project
+memory documents under `docs/`: `PROJECT_STATE.md`, `HANDOFF.md`,
+`DECISION_LOG.md`, `EXPERIMENT_LOG.md`, `THEORY_NOTES.md`, and `FAILURE_LOG.md`.
+They must describe the actual authorized project and satisfy the format in
+`scripts/research_memory/validate.py`. Keep them untracked; do not copy private
+upstream research history. `--add-dir` grants path access but does not create
+this registry or state.
+
+The synchronized policies intentionally retain upstream GameAgent governance,
+frozen Box boundaries, and the upstream handoff destination in
+`.github/copilot-instructions.md`. Review those conventions before reuse.
+Do not silently rewrite established contracts to fit another project; resolve
+any conflict with the researcher. References to the upstream
+`scripts/copilot_team.py` launcher are not installation instructions for this
+bundle; the direct CLI commands below do not require that launcher.
+
 Start A0 and grant access only to the project you want the team to work on:
 
 ```bash
 copilot \
-  --model gpt-6-astra \
+  --model gemini-4-argon \
   --effort high \
   --agent a0-lead \
   --add-dir /absolute/path/to/your-project
@@ -114,7 +135,7 @@ task spans multiple repositories:
 
 ```bash
 copilot \
-  --model gpt-6-astra \
+  --model gemini-4-argon \
   --effort high \
   --agent a0-lead \
   --add-dir /absolute/path/to/application \
@@ -132,7 +153,7 @@ Create a persistent terminal session:
 tmux new-session -s copilot-team
 cd /path/to/copilot-research-team-config
 copilot \
-  --model gpt-6-astra \
+  --model gemini-4-argon \
   --effort high \
   --agent a0-lead \
   --add-dir /absolute/path/to/your-project
@@ -149,16 +170,15 @@ tmux attach-session -t copilot-team
 Autopilot can continue a multi-step objective without waiting after every model
 turn. Tool, path, and URL permissions are separate controls.
 
-A bounded example is:
+An explicit opt-in example is:
 
 ```bash
 copilot \
-  --model gpt-6-astra \
+  --model gemini-4-argon \
   --effort high \
   --agent a0-lead \
   --add-dir /absolute/path/to/your-project \
   --autopilot \
-  --max-autopilot-continues 10 \
   --allow-all-tools \
   --allow-all-urls
 ```
@@ -189,31 +209,58 @@ loaded.
 
 ```text
 .github/
-├── agents/
-│   ├── a0-lead.agent.md
-│   ├── a1-theory.agent.md
-│   ├── a2-implementation.agent.md
-│   ├── a3-experiment.agent.md
-│   ├── a4-reviewer.agent.md
-│   ├── a4-reviewer-grok.agent.md
-│   └── a5-knowledge.agent.md
-├── copilot/
-│   └── settings.json
+├── agents/                       # Seven profiles for six roles
+├── copilot/settings.json
+├── hooks/research-safety.json
+├── prompts/start-research-cycle.prompt.md
+├── skills/
+│   ├── experiment-record/SKILL.md
+│   ├── knowledge-capture/SKILL.md
+│   └── research-cycle/SKILL.md
 └── copilot-instructions.md
+contracts/
+├── AGENT_REPORT.md
+├── BOX_BOUNDARIES.md
+└── RESEARCH_RULES.md
+scripts/research_memory/
+├── __init__.py
+├── guard_tool.py
+└── validate.py
 ```
 
 - Agent files define role boundaries, tools, models, and effort levels.
 - `copilot-instructions.md` contains rules shared by the whole team.
 - `settings.json` records the preferred outer-session model and effort for this
-  configuration repository. Explicit CLI flags remain the clearest way to
-  select a session model.
+  configuration repository, plus all specialist model/effort pins.
+- Contracts define immutable governance, Box ownership, and agent reporting.
+- Skills and the prompt describe execution, evidence capture, and handoffs.
+- Global and A3/A5 agent hooks invoke `guard_tool.py`; A5 writes are confined
+  to this control plane's `docs/`. Hooks are defense in depth, not a sandbox.
+- `validate.py` checks configuration and local project-memory formats, not
+  semantic truth, authorization, or append-only provenance.
+
+## Validation
+
+After initializing local project state, run:
+
+```bash
+python3 -B scripts/research_memory/validate.py
+```
+
+In a configuration-only clone, this full control-plane check reports the
+intentionally absent six memory documents and `config/projects.json`. Do not
+publish private state or weaken the validator merely to suppress those errors.
+The hooks themselves need only Python and the shipped support script.
 
 ## Adapting the team
 
 - Change `model` and `reasoningEffort` in an agent profile to match models
   available to your account.
-- A0 inherits the outer Astra session. A2 is independently pinned to GPT-6 Sol
-  with High effort in both its profile and A0's dispatch policy.
+- A0 is pinned to Gemini 4 Argon / High. A1 uses GPT-6.1 Sol / XHigh and
+  A2 uses GPT-6.1 Sol / High; Astra A4 uses GPT-6 Astra / High.
+- Keep profile models, repository subagent settings, and explicit dispatch
+  instructions consistent. Do not infer actual runtime metadata from these
+  configured defaults.
 - Adjust the `tools` list to narrow what a role can do.
 - Edit A0's `agents` list if you add or remove specialist profiles.
 - Keep project-specific build commands, paths, safety constraints, and project
@@ -231,7 +278,8 @@ Do not commit any of the following:
 - authentication tokens, cookies, or credentials;
 - installed CLI dependencies;
 - project datasets, experiment artifacts, or private project memory;
-- machine-specific paths or secrets embedded in prompts.
+- new machine-specific paths or secrets embedded in prompts; the synchronized
+  upstream handoff convention is documented above.
 
 Copilot sessions remain local to each machine. Git synchronizes these agent
 definitions, not active sessions or conversation history.
