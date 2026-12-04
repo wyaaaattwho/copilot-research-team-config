@@ -1,56 +1,49 @@
 # Agent Report Contract
 
-Return one compact YAML report. Include the required identity fields and only
-the optional fields that apply; omit or use `not-applicable` for the rest. Do
-not include raw command logs or hidden reasoning.
+Return one compact YAML report. Include the required fields and only the
+optional fields proportionate to the task.
 
 ```yaml
 agent_report:
   role: A1 | A2 | A3 | A4 | A5
-  task_id: free-form stable identifier
-  status: completed | partial | blocked | disputed
-  model_used: exact model name if known, otherwise unknown
-  summary: concise outcome
+  task_id: stable-task-identifier
+  status: completed | partial | blocked
+  model_used: exact externally visible model name, or unknown
+  summary: concise plain-language outcome
 
   # Optional as applicable:
+  findings: # For A4 reviews
+    - severity: Blocking | Material | Optional | Speculative
+      statement: concise finding
+      cost_vs_benefit: problem severity vs cost of addressing it
+      evidence: direct file path, test output, or run artifact
+
+  records: # Attribute statements accurately
+    - kind: human-pi-requirement | human-pi-approval | routine-decision | proposal | hypothesis | fact | deprecated
+      statement: concise attributed statement
+      source: file path, commit, artifact, or dated instruction
+
   files_changed:
     - path
 
   verification:
     - command: exact command or check
-      outcome: pass | fail | expected-fail | not-run
+      outcome: pass | fail | not-run
       detail: concise result
 
-  evidence:
-    - kind: observation | interpretation | researcher-instruction | researcher-approval | a0-delegated-decision | pending-proposal
-      statement: concise attributed statement
-      source: path, command result, message timestamp, URL, or artifact ID
-      commit: Git SHA, dirty-working-tree, unknown, or not-applicable
-
-  risks:
-    - unresolved risk, assumption, confounder, or behavior worth review
-
-  next:
-    - bounded follow-up or dependency
+  open_questions:
+    - unresolved issue or decision needed from Human/PI
 
   git:
     baseline_head: SHA or unknown
-    baseline_status: concise status or not-applicable
-    final_status: concise status or not-applicable
+    final_status: concise status
     commit: SHA or not-created
 ```
 
 ## Rules
 
-1. Separate direct observation from interpretation and attribute instructions,
-   approvals, delegated A0 decisions, and proposals to the correct owner.
-2. An A0 implementation choice is not a researcher requirement or accepted
-   research conclusion. Never promote status without a direct source.
-3. Use `unknown` rather than inventing a seed, commit, metric, runtime model, or
-   restriction. Profile configuration and self-report do not prove runtime
-   model metadata.
-4. Numerical and code-dependent claims require direct source evidence and code
-   state where applicable. Preserve disagreement and failed checks.
-5. Engineering reports may be only a summary, changed files, checks, Git state,
-   and remaining risk. Formal experiment reports may include run IDs, metrics,
-   seeds, artifacts, and confounders as applicable.
+1. Only `Blocking` findings block current work by default.
+2. Proposals are never authorizations.
+3. Hypotheses are never facts.
+4. Historical designs are never mandatory requirements.
+5. Use `unknown` rather than inventing any model name, seed, metric, or commit.

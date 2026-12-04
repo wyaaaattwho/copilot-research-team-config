@@ -1,39 +1,30 @@
 ---
 name: experiment-record
-description: Prepare or summarize a formal benchmark, training run, evaluation, ablation, or experiment failure analysis; not for ordinary bug diagnosis.
+description: Record fair, single-variable JoyTwin experiment configurations, truthful outcomes, and artifact locations.
 argument-hint: Provide an experiment ID or raw result path.
 ---
 
 # Experiment Record
 
-Use this skill only for a formal experiment. Ordinary engineering debugging
-uses a normal work package and proportionate evidence. Ordinary GameAgent
-play follows `contracts/RESEARCH_RULES.md`; do not make a formal experiment
-record, budget or release a prerequisite for the gameplay model to act.
+Use this skill for formal experiments, following
+`contracts/ENGINEERING_PRINCIPLES.md` (§08 Scientific Development, §09 Real
+Gameplay Matters).
 
-Before execution, capture as applicable:
+Before execution, capture:
+- `E###` identifier and hypothesis or question;
+- exact model, environment, baseline, task suite, seeds, and code commit;
+- single intended experimental variable;
+- immutable raw output path outside `docs/`.
 
-- ID in the form `E###`;
-- hypothesis and prediction;
-- model, dataset, checkpoint, seeds, and configuration, marking genuinely
-  inapplicable fields rather than inventing values;
-- code commit and dirty-tree status;
-- immutable output path;
-- any researcher-specified limits and A0 authorization, plus researcher
-  authorization only if the run crosses the team execution-policy boundary;
-  record none/not specified when appropriate instead of inventing quotas;
-- success, failure, and stopping criteria;
-- known confounders and required controls.
+After execution, report truthfully:
+- exact launcher/command and real gameplay metrics (success rate, progress,
+  latency, failures);
+- failures and confounders without hiding negative cases or overclaiming from
+  single runs;
+- attributed distinction among model capability, input/action issues,
+  engineering defects, and stochastic variance;
+- raw artifact paths.
 
-After execution, report:
+Never paste raw logs into `docs/EXPERIMENT_LOG.md`. A5 records concise verified
+summaries in `docs/`.
 
-- exact commands or launcher identifier;
-- metrics with units and aggregation method;
-- raw artifact paths and external run links;
-- failures or deviations;
-- interpretation attributed to its author;
-- strength of support without promoting the hypothesis to accepted;
-- next discriminating experiment, only when one is warranted.
-
-Never paste raw logs into `docs/EXPERIMENT_LOG.md`. A5 performs the durable
-memory update after A0 supplies the completed report and decision status.

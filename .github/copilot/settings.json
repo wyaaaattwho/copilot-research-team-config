@@ -1,30 +1,28 @@
 {
-  "model": "gemini-4-argon",
+  "model": "gemini-4-carbon",
   "effortLevel": "high",
+  "contextTier": "long_context",
   "subagents": {
     "agents": {
       "a1-theory": {
-        "model": "gpt-6.1-sol",
-        "effortLevel": "xhigh"
+        "model": "gemini-4-neon",
+        "effortLevel": "high",
+        "contextTier": "long_context"
       },
       "a2-implementation": {
-        "model": "gpt-6.1-sol",
+        "model": "gemini-4-hydrogen",
         "effortLevel": "high"
       },
       "a3-experiment": {
-        "model": "gpt-6-sol",
+        "model": "gemini-4-hydrogen",
         "effortLevel": "medium"
       },
       "a4-reviewer": {
-        "model": "gpt-6-astra",
-        "effortLevel": "high"
-      },
-      "a4-reviewer-grok": {
-        "model": "grok-4.7",
+        "model": "gpt-6.2-astra",
         "effortLevel": "high"
       },
       "a5-knowledge": {
-        "model": "gpt-6-luna",
+        "model": "gemini-4-hydrogen",
         "effortLevel": "medium"
       }
     }

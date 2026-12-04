@@ -3,7 +3,7 @@
     "PreToolUse": [
       {
         "type": "command",
-        "command": "python3 scripts/research_memory/guard_tool.py --mode global",
+        "command": "python scripts/research_memory/guard_tool.py --mode global",
         "cwd": ".",
         "timeout": 10
       }

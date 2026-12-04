@@ -12,6 +12,12 @@ from pathlib import Path
 
 DEFAULT_ROOT = Path(__file__).resolve().parents[2]
 
+REQUIRED_CONTRACTS = (
+    "ORGANIZATIONAL_CONSTITUTION.md",
+    "ENGINEERING_PRINCIPLES.md",
+    "AGENT_REPORT.md",
+)
+
 REQUIRED_SECTIONS = {
     "PROJECT_STATE.md": (
         "## Current objective",
@@ -42,32 +48,29 @@ ENTRY_RULES = {
 }
 
 EXPECTED_AGENTS = {
-    "a0-lead": "Gemini 4 Argon",
-    "a1-theory": "GPT-6.1 Sol",
-    "a2-implementation": "GPT-6.1 Sol",
-    "a3-experiment": "GPT-6 Sol",
-    "a4-reviewer": "gpt-6-astra",
-    "a4-reviewer-grok": "Grok 4.7",
-    "a5-knowledge": "GPT-6 Luna",
+    "a0-lead": "Gemini 4 Carbon",
+    "a1-theory": "Gemini 4 Neon",
+    "a2-implementation": "Gemini 4 Hydrogen",
+    "a3-experiment": "Gemini 4 Hydrogen",
+    "a4-reviewer": "gpt-6.2-astra",
+    "a5-knowledge": "Gemini 4 Hydrogen",
 }
 
 FIXED_MODEL_EFFORTS = {
     "a0-lead": "high",
-    "a1-theory": "xhigh",
+    "a1-theory": "high",
     "a2-implementation": "high",
     "a3-experiment": "medium",
     "a4-reviewer": "high",
-    "a4-reviewer-grok": "high",
     "a5-knowledge": "medium",
 }
 
 REPOSITORY_SUBAGENT_PINS = {
-    "a1-theory": ("gpt-6.1-sol", "xhigh"),
-    "a2-implementation": ("gpt-6.1-sol", "high"),
-    "a3-experiment": ("gpt-6-sol", "medium"),
-    "a4-reviewer": ("gpt-6-astra", "high"),
-    "a4-reviewer-grok": ("grok-4.7", "high"),
-    "a5-knowledge": ("gpt-6-luna", "medium"),
+    "a1-theory": ("gemini-4-neon", "high", "long_context"),
+    "a2-implementation": ("gemini-4-hydrogen", "high", None),
+    "a3-experiment": ("gemini-4-hydrogen", "medium", None),
+    "a4-reviewer": ("gpt-6.2-astra", "high", None),
+    "a5-knowledge": ("gemini-4-hydrogen", "medium", None),
 }
 
 
@@ -109,6 +112,14 @@ def frontmatter_scalar(frontmatter: str, key: str) -> str | None:
 
 def validate(root: Path) -> list[str]:
     errors: list[str] = []
+    contracts_dir = root / "contracts"
+    for contract_name in REQUIRED_CONTRACTS:
+        contract_path = contracts_dir / contract_name
+        if not contract_path.is_file():
+            errors.append(f"missing contract: {contract_path.relative_to(root)}")
+        elif not contract_path.read_text(encoding="utf-8").strip():
+            errors.append(f"empty contract: {contract_path.relative_to(root)}")
+
     docs = root / "docs"
 
     seen_ids: set[str] = set()
@@ -161,6 +172,14 @@ def validate(root: Path) -> list[str]:
             errors.append(f"config/projects.json: invalid JSON/configuration: {exc}")
 
     agents_dir = root / ".github" / "agents"
+    if agents_dir.is_dir():
+        extra_profiles = sorted(
+            path.name
+            for path in agents_dir.glob("*.agent.md")
+            if path.name[:-9] not in EXPECTED_AGENTS
+        )
+        for extra in extra_profiles:
+            errors.append(f"unexpected agent profile: .github/agents/{extra}")
     agent_frontmatters: dict[str, str] = {}
     for agent_name, primary_model in EXPECTED_AGENTS.items():
         path = agents_dir / f"{agent_name}.agent.md"
@@ -180,12 +199,16 @@ def validate(root: Path) -> list[str]:
             errors.append(
                 f"{path.name}: expected reasoningEffort {expected_fixed_effort}"
             )
-        if agent_name in ("a0-lead", "a4-reviewer"):
-            if frontmatter_scalar(frontmatter, "model-policy") != "required":
-                errors.append(f"{path.name}: expected model-policy required")
-            if frontmatter_scalar(frontmatter, "reasoning-effort") != "high":
-                errors.append(f"{path.name}: expected reasoning-effort high")
+        if frontmatter_scalar(frontmatter, "model-policy") != "required":
+            errors.append(f"{path.name}: expected model-policy required")
+        if expected_fixed_effort and (
+            frontmatter_scalar(frontmatter, "reasoning-effort") != expected_fixed_effort
+        ):
+            errors.append(
+                f"{path.name}: expected reasoning-effort {expected_fixed_effort}"
+            )
 
+    expected_subagents = {name for name in EXPECTED_AGENTS if name != "a0-lead"}
     a0_frontmatter = agent_frontmatters.get("a0-lead")
     if a0_frontmatter is not None:
         allowed_match = re.search(r"^agents:\s*(\[[^\n]*\])\s*$", a0_frontmatter, re.M)
@@ -195,9 +218,11 @@ def validate(root: Path) -> list[str]:
             if allowed_agents and allowed_agents.startswith("[") and allowed_agents.endswith("]")
             else set()
         )
-        for reviewer in ("a4-reviewer", "a4-reviewer-grok"):
-            if reviewer not in allowed_names:
-                errors.append(f"a0-lead.agent.md: missing allowed reviewer {reviewer}")
+        if allowed_names != expected_subagents:
+            errors.append(
+                "a0-lead.agent.md: agents must equal "
+                + str(sorted(expected_subagents))
+            )
 
     settings_path = root / ".github" / "copilot" / "settings.json"
     if not settings_path.is_file():
@@ -205,13 +230,20 @@ def validate(root: Path) -> list[str]:
     else:
         try:
             settings = json.loads(settings_path.read_text(encoding="utf-8"))
-            if settings.get("model") != "gemini-4-argon":
-                errors.append("repository Copilot model must be gemini-4-argon")
+            if settings.get("model") != "gemini-4-carbon":
+                errors.append("repository Copilot model must be gemini-4-carbon")
             if settings.get("effortLevel") != "high":
                 errors.append("repository Copilot effortLevel must be high")
+            if settings.get("contextTier") != "long_context":
+                errors.append("repository Copilot contextTier must be long_context")
             subagents = settings.get("subagents", {})
             agents = subagents.get("agents", {}) if isinstance(subagents, dict) else {}
-            for agent, (model, effort) in REPOSITORY_SUBAGENT_PINS.items():
+            if not isinstance(agents, dict) or set(agents) != set(REPOSITORY_SUBAGENT_PINS):
+                errors.append(
+                    "repository Copilot subagents.agents keys must match "
+                    + str(sorted(REPOSITORY_SUBAGENT_PINS))
+                )
+            for agent, (model, effort, context_tier) in REPOSITORY_SUBAGENT_PINS.items():
                 pin = agents.get(agent, {}) if isinstance(agents, dict) else {}
                 if not isinstance(pin, dict) or pin.get("model") != model:
                     errors.append(
@@ -220,6 +252,10 @@ def validate(root: Path) -> list[str]:
                 if not isinstance(pin, dict) or pin.get("effortLevel") != effort:
                     errors.append(
                         f"repository Copilot subagents.agents.{agent}.effortLevel must be {effort}"
+                    )
+                if context_tier and (not isinstance(pin, dict) or pin.get("contextTier") != context_tier):
+                    errors.append(
+                        f"repository Copilot subagents.agents.{agent}.contextTier must be {context_tier}"
                     )
         except json.JSONDecodeError as exc:
             errors.append(f".github/copilot/settings.json: invalid JSON: {exc}")
